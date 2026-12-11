@@ -21,7 +21,7 @@ standalone Node service plus one embeddable script, so it works on Next.js (or a
    | `PUBLIC_URL` | the service's public URL, e.g. `https://feedback.example.com` |
    | `APP_SECRET` | a long random string (`openssl rand -hex 32`). Changing it signs everyone out. |
    | `UPLOAD_DIR` | `/data/uploads` |
-   | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | first administrator; remove the password after first boot |
+   | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | creates this administrator on boot, or resets its password if it exists; remove `ADMIN_PASSWORD` once you can sign in |
    | `RESEND_API_KEY` *or* `SMTP_URL` | email delivery (Railway blocks outbound SMTP on some plans, so Resend is the safe choice) |
    | `MAIL_FROM` | e.g. `Feedback <feedback@yourdomain.com>` |
 

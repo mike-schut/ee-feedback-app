@@ -63,7 +63,11 @@ function takeFlash(req, res) {
 admin.use((req, res, next) => {
 	if (req.method !== 'POST') return next();
 	const origin = req.get('Origin');
-	if (origin && origin !== new URL(config.publicUrl).origin) return res.status(403).send('Bad origin');
+	const expected = new URL(config.publicUrl).origin;
+	if (origin && origin !== expected) {
+		console.warn(`Refused dashboard POST from ${origin}; PUBLIC_URL is ${expected}.`);
+		return res.status(403).send(`This form was sent from ${origin.replace(/[<>&"]/g, '')}, but PUBLIC_URL is set to ${expected}. Set PUBLIC_URL to the address you use for the dashboard and redeploy.`);
+	}
 	if (!origin && req.get('Sec-Fetch-Site') && req.get('Sec-Fetch-Site') !== 'same-origin') return res.status(403).send('Bad origin');
 	next();
 });
@@ -103,6 +107,8 @@ admin.post(
 		const email = String(req.body.email || '').trim();
 		const staff = await one('SELECT * FROM staff WHERE lower(email) = lower($1)', [email]);
 		if (!staff || !auth.verifyPassword(req.body.password, staff.password_hash)) {
+			const { n } = await one('SELECT COUNT(*)::int AS n FROM staff');
+			console.warn(`Sign-in failed for "${email}": ${staff ? 'wrong password' : `no account with that email (${n} account(s) exist)`}.`);
 			recent.push(now);
 			attempts.set(ip, recent);
 			return loginPage(res.status(401), 'Wrong email or password.', email);

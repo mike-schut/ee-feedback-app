@@ -43,22 +43,45 @@ app.use((err, req, res, next) => {
 	res.status(500).send('Something went wrong.');
 });
 
+/**
+ * ADMIN_EMAIL + ADMIN_PASSWORD: creates that administrator if missing, or resets
+ * its password if it exists (a recovery path). Remove ADMIN_PASSWORD once you
+ * can sign in, or every restart will reset the password back to it.
+ */
 async function seedAdmin() {
-	const { n } = await one('SELECT COUNT(*)::int AS n FROM staff');
-	if (n > 0) return;
-	if (!config.adminEmail || !config.adminPassword) {
-		console.warn('No team members yet. Set ADMIN_EMAIL and ADMIN_PASSWORD and restart to create the first administrator.');
+	// Trim stray spaces and wrapping quotes that sneak in when pasting into Railway.
+	const clean = (v) => v.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+	const email = clean(config.adminEmail);
+	const password = clean(config.adminPassword);
+	if (!email || !password) {
+		const { n } = await one('SELECT COUNT(*)::int AS n FROM staff');
+		const missing = [!email && 'ADMIN_EMAIL', !password && 'ADMIN_PASSWORD'].filter(Boolean).join(' and ');
+		console.log(`Admin setup skipped: ${missing} not set on this service. ${n} team account(s) exist.`);
+		return;
+	}
+	const existing = await one('SELECT id FROM staff WHERE lower(email) = lower($1)', [email]);
+	if (existing) {
+		await query('UPDATE staff SET password_hash = $2, is_admin = true WHERE id = $1', [existing.id, hashPassword(password)]);
+		console.log(`Reset the password for administrator ${email} from ADMIN_PASSWORD. Remove ADMIN_PASSWORD once you can sign in.`);
 		return;
 	}
 	await query('INSERT INTO staff (name, email, password_hash, is_admin) VALUES ($1, $2, $3, true)', [
-		config.adminEmail.split('@')[0],
-		config.adminEmail,
-		hashPassword(config.adminPassword),
+		email.split('@')[0],
+		email,
+		hashPassword(password),
 	]);
-	console.log(`Created administrator ${config.adminEmail}. You can remove ADMIN_PASSWORD from the environment now.`);
+	console.log(`Created administrator ${email}. Remove ADMIN_PASSWORD once you can sign in.`);
 }
 
-await migrate();
+try {
+	await migrate();
+} catch (err) {
+	let host = '(unparseable)';
+	try { host = new URL(config.databaseUrl).host || '(empty)'; } catch {}
+	console.error(`Could not connect to the database at host ${host}: ${err.code || err.message}`);
+	console.error('On Railway, set DATABASE_URL to a reference to your Postgres service, e.g. ${{Postgres.DATABASE_URL}}.');
+	process.exit(1);
+}
 await seedAdmin();
 startNotifier();
 app.listen(config.port, () => console.log(`EE Feedback listening on :${config.port} (${config.publicUrl})`));
