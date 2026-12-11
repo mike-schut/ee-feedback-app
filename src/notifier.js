@@ -105,6 +105,8 @@ export function startNotifier() {
 
 /** Link to a thread on the live page; for reviewers it also signs the device in. */
 export function threadLink(thread, reviewer = null) {
+	// Team members go via the dashboard, which signs their browser in on the site first.
+	if (!reviewer) return `${config.publicUrl}/admin/threads/${thread.id}/view`;
 	const url = new URL(thread.page_url);
 	if (reviewer) url.searchParams.set('eef_invite', inviteToken(reviewer));
 	url.hash = `eef-thread-${thread.id}`;

@@ -10,7 +10,6 @@ import * as store from '../store.js';
 import * as slack from '../slack.js';
 import { query, one, getSetting, setSetting } from '../db.js';
 import { config } from '../config.js';
-import { threadLink } from '../notifier.js';
 import { mailConfigured } from '../mailer.js';
 import { html, raw, layout, ago, excerpt } from './views.js';
 
@@ -250,7 +249,7 @@ admin.get(
 										</details>`
 										: ''}
 									<div class="row-actions">
-										<a href="${threadLink(t)}" target="_blank" rel="noopener">View on page</a> ·
+										<a href="/admin/threads/${t.id}/view" target="_blank" rel="noopener">View on page</a> ·
 										<form method="post" action="/admin/threads/${t.id}/${t.status === 'open' ? 'resolve' : 'reopen'}" class="inline"><button class="linkish">${t.status === 'open' ? 'Resolve' : 'Reopen'}</button></form> ·
 										<form method="post" action="/admin/threads/${t.id}/delete" class="inline"><button class="linkish danger confirm" data-confirm="Delete this feedback thread and all its replies?">Delete</button></form>
 									</div>
@@ -388,16 +387,22 @@ admin.get(
 	'/sites/:id/open',
 	wrap(loadSite),
 	(req, res) => {
-		const target = new URL((auth.firstOrigin(req.site) || '') + '/');
 		const page = String(req.query.url || '');
-		if (page && store.isSiteUrl(req.site, page)) {
-			const u = new URL(page);
-			target.pathname = u.pathname;
-			target.search = u.search;
-		}
+		const target = page && store.isSiteUrl(req.site, page) ? new URL(page) : new URL((auth.firstOrigin(req.site) || '') + '/');
+		target.hash = /^\d+$/.test(String(req.query.thread || '')) ? `eef-thread-${req.query.thread}` : '';
 		target.searchParams.set('eef_staff', auth.staffHandoff(req.staff, req.site));
 		res.redirect(target.toString());
 	}
+);
+
+/** "View on page" for team members: signs this browser in on the site, then opens the thread. */
+admin.get(
+	'/threads/:id/view',
+	wrap(async (req, res) => {
+		const t = await one('SELECT id, site_id, page_url FROM threads WHERE id = $1', [Number(req.params.id) || 0]);
+		if (!t) return res.status(404).send(layout({ title: 'Not found', staff: req.staff, body: html`<h1>That feedback no longer exists.</h1>` }));
+		res.redirect(`/admin/sites/${encodeURIComponent(t.site_id)}/open?url=${encodeURIComponent(t.page_url)}&thread=${t.id}`);
+	})
 );
 
 admin.get(
