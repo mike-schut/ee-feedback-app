@@ -1,0 +1,22 @@
+{
+  "name": "ee-feedback-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Figma-style pinned feedback for any website, as an embeddable script plus a small hosted service.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js"
+  },
+  "dependencies": {
+    "compression": "^1.7.5",
+    "express": "^4.21.2",
+    "multer": "^2.0.0",
+    "nodemailer": "^6.9.16",
+    "pg": "^8.13.1"
+  }
+}
